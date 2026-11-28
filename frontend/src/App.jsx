@@ -89,18 +89,18 @@ const useWishlist = () => useContext(WishlistContext);
 const useToast = () => useContext(ToastContext);
 
 function useCatalogue(params = {}) {
-  const query = useQuery({ queryKey: ['products', params], queryFn: () => getProducts(params), enabled: !demoMode });
+  const query = useQuery({ queryKey: ['products', params], queryFn: () => getProducts(params), enabled: !demoMode, retry: 1 });
   const result = query.data;
   const records = Array.isArray(result) ? result : result?.items || result?.products || [];
-  const items = records.length ? records : (demoMode && (query.isError || !query.isFetched || result?.total === 0) ? previewProducts : []);
-  const isPreview = items.some((item) => item.preview);
+  const items = records.length ? records : ((demoMode || query.isError || !query.isFetched || result?.total === 0) ? previewProducts : []);
+  const isPreview = !records.length || items.some((item) => item.preview);
   return { ...query, items, isPreview, total: result?.total ?? items.length, pageCount: result?.pageCount ?? 1 };
 }
 
 function useCategoryList() {
-  const query = useQuery({ queryKey: ['categories'], queryFn: getCategories, enabled: !demoMode });
+  const query = useQuery({ queryKey: ['categories'], queryFn: getCategories, enabled: !demoMode, retry: 1 });
   const records = Array.isArray(query.data) ? query.data : query.data?.items || [];
-  const items = records.length ? records : (demoMode ? previewCategories : []);
+  const items = records.length ? records : previewCategories;
   return { ...query, items };
 }
 
@@ -161,7 +161,7 @@ function SiteHeader() {
   const [query, setQuery] = useState('');
   const navigate = useNavigate();
   const settingsQuery = useQuery({ queryKey: ['public-settings'], queryFn: getPublicSettings, staleTime: 5 * 60_000, enabled: !demoMode });
-  const settings = settingsQuery.data || (demoMode ? previewSettings : {});
+  const settings = settingsQuery.data || previewSettings;
   const submitSearch = (event) => { event.preventDefault(); navigate(`/shop?q=${encodeURIComponent(query)}`); setSearchOpen(false); setMobileOpen(false); };
   return <>
     <div className="announcement"><span className="announcement__ornament">✦</span>{settings.announcementBar || 'A little ritual. A lot of meaning.'}<span className="announcement__right">Thoughtfully made for your home <ArrowRight size={13} /></span></div>
@@ -196,7 +196,7 @@ function Home() {
   const settingsQuery = useQuery({ queryKey: ['public-settings'], queryFn: getPublicSettings, enabled: !demoMode });
   const bannerQuery = useQuery({ queryKey: ['home-banners'], queryFn: async () => (await api.get('/banners', { params: { placement: 'home-hero' } })).data.data, staleTime: 5 * 60_000, enabled: !demoMode });
   const bestSellerQuery = useQuery({ queryKey: ['best-sellers'], queryFn: async () => (await api.get('/products/best-sellers')).data.data, staleTime: 5 * 60_000, enabled: !demoMode });
-  const settings = settingsQuery.data || (demoMode ? previewSettings : {});
+  const settings = settingsQuery.data || previewSettings;
   const heroBanner = bannerQuery.data?.[0];
   const [newsletter, setNewsletter] = useState('');
   const toast = useToast();
@@ -391,7 +391,7 @@ function ProductPage() {
   const [activeImage, setActiveImage] = useState(0);
   const query = useQuery({ queryKey: ['product', slug], queryFn: () => getProduct(slug), enabled: !demoMode });
   const { items, isPreview } = useCatalogue({ limit: 100 });
-  const product = query.data || (demoMode ? items.find((item) => item.slug === slug) : null);
+  const product = query.data || items.find((item) => item.slug === slug);
   const images = useMemo(() => product?.images?.map((image) => image.url || image) || (product ? [media(product)] : []), [product]);
   const hasPrice = product?.sellingPricePaise != null && Number(product.sellingPricePaise) > 0;
   const minimum = product?.minimumOrderQuantity || 3;
@@ -511,7 +511,7 @@ function CartPage() {
   const subtotal = items.reduce((sum, item) => sum + getLineTotal(item), 0);
   const eligiblePieces = items.reduce((sum, item) => sum + item.quantity, 0);
   const settingsQuery = useQuery({ queryKey: ['public-settings'], queryFn: getPublicSettings, enabled: !demoMode });
-  const settings = settingsQuery.data || (demoMode ? previewSettings : {});
+  const settings = settingsQuery.data || previewSettings;
   const threshold = settings.freeShippingThreshold || 3;
   const verified = pricingQuery.data;
   const shipping = verified?.shippingPaise ?? (eligiblePieces >= threshold ? 0 : (settings.shippingChargePaise ?? 7500));
@@ -641,7 +641,7 @@ function NotFound() { return <section className="not-found section"><div classNa
 
 function SiteFooter() {
   const settingsQuery = useQuery({ queryKey: ['public-settings'], queryFn: getPublicSettings, staleTime: 5 * 60_000, enabled: !demoMode });
-  const settings = settingsQuery.data || (demoMode ? previewSettings : {});
+  const settings = settingsQuery.data || previewSettings;
   const social = settings.socialLinks || {};
   return <footer className="site-footer"><div className="footer-main"><div className="footer-brand"><BrandMark light /><p>Thoughtful essentials for familiar rituals and the feeling of home.</p><div className="footer-social">{(settings.instagram || social.instagram) && <a href={settings.instagram || social.instagram} target="_blank" rel="noreferrer" aria-label="Instagram"><Instagram size={17} /></a>}{(settings.facebook || social.facebook) && <a href={settings.facebook || social.facebook} target="_blank" rel="noreferrer" aria-label="Facebook"><Facebook size={17} /></a>}{settings.email && <a href={`mailto:${settings.email}`} aria-label="Email"><Mail size={17} /></a>}</div></div>
       <div className="footer-links"><h4>Explore</h4><Link to="/shop">Shop all</Link><Link to="/collections">Collections</Link><Link to="/about">Our story</Link><Link to="/contact">Contact</Link></div>

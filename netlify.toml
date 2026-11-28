@@ -9,6 +9,7 @@
 [build.environment]
   NODE_VERSION = "22"
   NPM_FLAGS = "--no-audit --no-fund"
+  VITE_DEMO_MODE = "true"
 
 # Client-side routes (React Router) must fall back to index.html.
 [[redirects]]
